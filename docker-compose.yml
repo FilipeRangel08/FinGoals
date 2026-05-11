@@ -1,0 +1,100 @@
+# ============================================
+# 🐳 Docker Compose - FinGoals
+# ============================================
+# Orquestra os serviços de infraestrutura:
+# - PostgreSQL 16 (banco de dados principal)
+# - Redis 7 (cache + blacklist de JWT)
+# - Adminer (UI web para gerenciar o banco)
+# ============================================
+
+services:
+  # ============================================
+  # 🗄️ POSTGRESQL - Banco de Dados Principal
+  # ============================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: fingoals_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fingoals}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fingoals_dev_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-fingoals_db}
+      # Otimização: configura timezone e encoding
+      TZ: America/Sao_Paulo
+      PGTZ: America/Sao_Paulo
+    ports:
+      - "5432:5432"
+    volumes:
+      # Persiste os dados mesmo se o container for removido
+      - postgres_data:/var/lib/postgresql/data
+      # Script de inicialização (opcional - cria extensões)
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - fingoals_network
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fingoals} -d ${POSTGRES_DB:-fingoals_db}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ============================================
+  # 🧠 REDIS - Cache e Blacklist de JWT
+  # ============================================
+  redis:
+    image: redis:7-alpine
+    container_name: fingoals_redis
+    restart: unless-stopped
+    command: >
+      redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-redis_dev_2026} --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - fingoals_network
+    healthcheck:
+      test: [ "CMD", "redis-cli", "--raw", "incr", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================
+  # 🎨 ADMINER - Interface Web para o Postgres
+  # ============================================
+  # Acesse em: http://localhost:8080
+  # Sistema: PostgreSQL | Servidor: postgres
+  # Usuário: fingoals | Senha: fingoals_dev_2026
+  adminer:
+    image: adminer:latest
+    container_name: fingoals_adminer
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+      ADMINER_DESIGN: dracula # Tema escuro 😎
+    networks:
+      - fingoals_network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+# ============================================
+# 💾 VOLUMES - Persistência de Dados
+# ============================================
+volumes:
+  postgres_data:
+    driver: local
+    name: fingoals_postgres_data
+  redis_data:
+    driver: local
+    name: fingoals_redis_data
+
+# ============================================
+# 🌐 NETWORKS - Rede Interna dos Containers
+# ============================================
+networks:
+  fingoals_network:
+    driver: bridge
+    name: fingoals_network
