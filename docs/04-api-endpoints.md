@@ -1,6 +1,11 @@
 # 🌐 API Endpoints — FinGoals
 
-> Documentação completa dos endpoints da API REST do **FinGoals**, incluindo métodos, payloads, respostas e códigos de status.
+> ⚠️ **Documento desatualizado (pré-pivot).** Descreve a API single-user antiga, com rotas em
+> português (`/metas`, `/transacoes`) e sem household/convites. Será **reescrito na Fase 2 (auth)**
+> para o modelo de casal: rotas em inglês (`/households`, `/invitations`, `/transactions` com
+> `visibility`/`payer`), escopo por household e paginação. Use como referência histórica até lá.
+
+> Documentação dos endpoints da API REST do **FinGoals**, incluindo métodos, payloads, respostas e códigos de status.
 
 ---
 

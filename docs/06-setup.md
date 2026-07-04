@@ -94,48 +94,44 @@ docker-compose ps                 # Listar serviços
 
 ## 🔐 Passo 3 — Configurar Variáveis de Ambiente
 
-### Backend (`backend/.env`)
+### Backend (`.env` na raiz do projeto)
+
+> O `config.py` lê o `.env` da **raiz** (`PROJECT_ROOT/.env`), não de `backend/`.
 
 ```bash
-cd backend
+# na raiz do projeto
 cp .env.example .env
 ```
 
-Edite o arquivo `.env`:
+Edite o `.env` — os nomes DEVEM bater com `backend/app/core/config.py`. Veja o `.env.example`
+para o conjunto completo; o essencial:
 
 ```env
-# 🚀 Servidor
-APP_ENV=development
-APP_PORT=8000
-APP_DEBUG=true
+DATABASE_URL=postgresql://fingoals:fingoals_dev_2026@localhost:5432/fingoals_db
+POSTGRES_USER=fingoals
+POSTGRES_PASSWORD=fingoals_dev_2026
+POSTGRES_DB=fingoals_db
 
-# 🗄️ Banco de dados
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/fingoals
+REDIS_PASSWORD=redis_dev_2026
+REDIS_URL=redis://:redis_dev_2026@localhost:6379/0
 
-# 🔐 Segurança
-JWT_SECRET_KEY=sua_chave_super_secreta_min_32_caracteres_aqui
+# Gere: python -c "import secrets; print(secrets.token_urlsafe(64))"
+SECRET_KEY=troque_por_uma_chave_forte_de_no_minimo_32_caracteres
 JWT_ALGORITHM=HS256
-JWT_EXPIRES_IN_DAYS=7
-
-# 🧠 Redis
-REDIS_URL=redis://localhost:6379/0
-
-# 📧 Email (opcional - dev usa Mailhog)
-MAIL_HOST=localhost
-MAIL_PORT=1025
-MAIL_FROM=noreply@fingoals.com
+ACCESS_TOKEN_EXPIRE_MINUTES=15
+REFRESH_TOKEN_EXPIRE_DAYS=7
 ```
 
-### Frontend (`frontend/.env.local`)
+### Frontend (`frontend/.env`)
 
 ```bash
-cd ../frontend
-cp .env.example .env.local
+cd frontend
+cp .env.example .env
 ```
 
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
-NEXT_PUBLIC_APP_NAME=FinGoals
+VITE_API_URL=http://localhost:8000/api/v1
+VITE_APP_NAME=FinGoals
 ```
 
 ### 🔑 Gerando uma JWT_SECRET segura
@@ -264,7 +260,7 @@ Acesse no navegador e verifique:
 
 | URL                                    | O que deve aparecer            |
 |----------------------------------------|--------------------------------|
-| <http://localhost:3000>                  | Frontend Next.js (landing)     |
+| <http://localhost:5173>                  | Frontend React + Vite (PWA)    |
 | <http://localhost:8000>                  | `{"status": "ok"}`             |
 | <http://localhost:8000/docs>             | Swagger UI (FastAPI)           |
 | <http://localhost:8000/redoc>            | Redoc (API docs)               |
@@ -518,7 +514,7 @@ alias venv="source venv/bin/activate"
 ## 📚 Referências
 
 - [Documentação FastAPI](https://fastapi.tiangolo.com/)
-- [Documentação Next.js](https://nextjs.org/docs)
+- [Documentação Vite](https://vitejs.dev/) · [vite-plugin-pwa](https://vite-pwa-org.netlify.app/)
 - [Docker Compose](https://docs.docker.com/compose/)
 - [Alembic Migrations](https://alembic.sqlalchemy.org/)
 - [Conventional Commits](https://www.conventionalcommits.org/)
