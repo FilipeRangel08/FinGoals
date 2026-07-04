@@ -20,8 +20,9 @@ class Household(UUIDMixin, TimestampMixin, Base):
     settlement_currency: Mapped[str] = mapped_column(
         String(3), server_default="BRL", nullable=False
     )
-    created_by: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("users.id"), nullable=False
+    # SET NULL: o household sobrevive à exclusão do criador (o dado é do casal).
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
 

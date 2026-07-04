@@ -67,7 +67,7 @@
 | `role` | `VARCHAR(20)` | CHECK IN (`owner`,`partner`) | Papel |
 | `status` | `VARCHAR(20)` | CHECK IN (`active`,`invited`,`left`,`removed`) | Estado do vínculo |
 | `income_share_visible` | `BOOLEAN` | DEFAULT `true` | Consentimento: o parceiro vê minha renda? |
-| `created_at` | `TIMESTAMPTZ` | DEFAULT now() | |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | DEFAULT now() | Auditoria |
 
 - **UNIQUE(`household_id`, `user_id`)** — um usuário não se repete no household.
 - Regra de negócio no MVP: **2 membros ativos** (1 durante o estado inicial, antes do convite ser aceito).

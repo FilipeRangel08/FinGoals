@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from loguru import logger
 
 from app.core.config import settings
 from app.core.database import check_database, dispose_engine
@@ -55,13 +56,15 @@ async def health() -> JSONResponse:
         await check_database()
         checks["database"] = "ok"
     except Exception as exc:  # noqa: BLE001 — health check reporta, não propaga
-        checks["database"] = f"down: {exc.__class__.__name__}"
+        logger.warning("Health check do banco falhou: {}", repr(exc))
+        checks["database"] = "down"
 
     try:
         await check_redis()
         checks["redis"] = "ok"
     except Exception as exc:  # noqa: BLE001
-        checks["redis"] = f"down: {exc.__class__.__name__}"
+        logger.warning("Health check do Redis falhou: {}", repr(exc))
+        checks["redis"] = "down"
 
     healthy = all(v == "ok" for v in checks.values())
     return JSONResponse(

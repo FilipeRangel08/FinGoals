@@ -19,8 +19,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, PostgresDsn, RedisDsn, field_validator
+from pydantic import Field, PostgresDsn, RedisDsn, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from sqlalchemy import make_url
 
 # ============================================
 # 📍 LOCALIZAÇÃO DO ARQUIVO .env
@@ -37,7 +38,7 @@ ENV_FILE_PATH = PROJECT_ROOT / ".env"
 class Settings(BaseSettings):
     """
     Configurações da aplicação carregadas do .env
-    
+
     Todas as variáveis são validadas no startup.
     Se algo estiver errado, a aplicação NÃO sobe (fail-fast).
     """
@@ -182,6 +183,35 @@ class Settings(BaseSettings):
             )
         return v
 
+    @model_validator(mode="after")
+    def validate_production_hardening(self) -> "Settings":
+        """
+        Fail-fast em produção: bloqueia configs perigosas que passariam batido
+        em dev. Não roda fora de production.
+        """
+        if self.ENVIRONMENT != "production":
+            return self
+
+        problems: list[str] = []
+
+        if "*" in self.CORS_ORIGINS:
+            problems.append("CORS_ORIGINS não pode conter '*' em produção (com allow_credentials).")
+        non_https = [o for o in self.CORS_ORIGINS if not o.startswith("https://")]
+        if non_https:
+            problems.append(f"CORS_ORIGINS deve usar https em produção: {non_https}")
+
+        if self.SECRET_KEY.startswith("troque_por_") or len(self.SECRET_KEY) < 64:
+            problems.append(
+                "SECRET_KEY de produção deve ter entropia real (>=64 chars) e não o valor de exemplo."
+            )
+
+        if self.DEBUG:
+            problems.append("DEBUG deve ser false em produção.")
+
+        if problems:
+            raise ValueError("Configuração de produção insegura:\n- " + "\n- ".join(problems))
+        return self
+
     # ============================================
     # 🎯 PROPRIEDADES COMPUTADAS (atalhos)
     # ============================================
@@ -197,13 +227,25 @@ class Settings(BaseSettings):
 
     @property
     def database_url_async(self) -> str:
-        """URL assíncrona (asyncpg) — usada pela aplicação FastAPI."""
-        return str(self.DATABASE_URL).replace("postgresql://", "postgresql+asyncpg://", 1)
+        """URL assíncrona (asyncpg) — usada pela aplicação FastAPI.
+
+        Troca o driver de forma determinística (via make_url), independente do
+        esquema de entrada ('postgres://', 'postgresql://' ou já com driver).
+        """
+        return (
+            make_url(str(self.DATABASE_URL))
+            .set(drivername="postgresql+asyncpg")
+            .render_as_string(hide_password=False)
+        )
 
     @property
     def database_url_sync(self) -> str:
         """URL síncrona (psycopg) — usada pelo Alembic nas migrations."""
-        return str(self.DATABASE_URL).replace("postgresql://", "postgresql+psycopg://", 1)
+        return (
+            make_url(str(self.DATABASE_URL))
+            .set(drivername="postgresql+psycopg")
+            .render_as_string(hide_password=False)
+        )
 
 
 # ============================================
@@ -213,10 +255,10 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """
     Retorna a instância única de Settings (padrão Singleton).
-    
+
     O @lru_cache garante que Settings() seja chamado UMA VEZ só,
     evitando releitura do .env a cada request.
-    
+
     Use assim:
         from app.core.config import settings
         print(settings.DATABASE_URL)
