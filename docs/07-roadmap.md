@@ -11,7 +11,7 @@ O FinGoals é um PWA **offline-first de finanças para casais**. A fundação e 
 (cada casal = um `household`) entram desde o dia 1 — nada de features financeiras antes da
 autorização por household estar funcionando.
 
-**Status atual:** Fase 0 concluída (dívida técnica saneada). Próxima: Fase 1 — Fundação executável.
+**Status atual:** Fases 0 e 1 concluídas; Fase 2 em andamento (auth core pronto, convites pendentes).
 
 Princípios que guiam a ordem:
 - **Household desde a primeira migration** (não adicionar `household_id` depois).
@@ -45,15 +45,21 @@ Objetivo: a API sobe e responde `/health` ponta a ponta.
 
 ---
 
-## Fase 2 — Autenticação + núcleo do casal [PLANEJADA]
+## Fase 2 — Autenticação + núcleo do casal [EM ANDAMENTO]
 
-- [ ] Hash Argon2id (pwdlib) + JWT (PyJWT): access 15min / refresh 7d
-- [ ] `POST /auth/register` — **cria o household na mesma transação** (usuário vira `owner`)
-- [ ] `POST /auth/login`, `POST /auth/refresh` (rotação + blacklist de `jti` no Redis), `GET /auth/me`
-- [ ] Dependency `get_current_household` — injeta o household do usuário; barra acesso cruzado
+Auth core (2a) — **concluído**:
+- [x] Hash Argon2id (pwdlib) + JWT (PyJWT): access 15min / refresh 7d
+- [x] `POST /auth/register` — **cria o household na mesma transação** (usuário vira `owner`)
+- [x] `POST /auth/login`, `POST /auth/refresh` (rotação single-use via Redis), `POST /auth/logout`, `GET /auth/me`
+- [x] Dependencies `get_current_user` + `get_current_household` (household validado no banco, não no claim) → `GET /households/me`
+- [x] Handler global de exceções de domínio (camadas separadas)
+- [x] Infra de teste: banco `fingoals_test` + Redis DB 1 isolados; testes E2E de auth + isolamento multi-tenant
+
+Convites (2b) — **pendente**:
+- [ ] Tabela `invitations` + migration
+- [ ] `POST /households/invite` + aceite (`fastapi-mail`, token com hash e expiração)
+- [ ] Formação do casal: aceitar convite move o parceiro para o household (regra de 2 membros ativos)
 - [ ] (opcional) Row-Level Security no Postgres como defesa em profundidade
-- [ ] `POST /households/invite` + aceite do convite (`fastapi-mail`, token com hash e expiração)
-- [ ] Testes: register→login→convite→aceite; usuário A não acessa dados do household de B
 
 ---
 
