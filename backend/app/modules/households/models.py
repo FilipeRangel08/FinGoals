@@ -7,7 +7,15 @@
 
 import uuid
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, UniqueConstraint, Uuid, text
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+    Uuid,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import Base, TimestampMixin, UUIDMixin
@@ -48,5 +56,12 @@ class HouseholdMember(UUIDMixin, TimestampMixin, Base):
         CheckConstraint("role in ('owner', 'partner')", name="ck_member_role"),
         CheckConstraint(
             "status in ('active', 'invited', 'left', 'removed')", name="ck_member_status"
+        ),
+        # No máximo 1 household ATIVO por usuário (invariante "1 household por vez").
+        Index(
+            "uq_active_membership_per_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
         ),
     )

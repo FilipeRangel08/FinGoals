@@ -20,6 +20,7 @@ from app.core.database import get_db
 from app.core.security import decode_token
 from app.modules.households.models import Household, HouseholdMember
 from app.modules.users.models import User
+from app.shared.exceptions import NoActiveHouseholdError
 
 _bearer = HTTPBearer(auto_error=True)
 
@@ -68,12 +69,10 @@ async def get_current_household(
             HouseholdMember.user_id == user.id,
             HouseholdMember.status == "active",
         )
+        .order_by(HouseholdMember.created_at)  # determinístico se houver >1 ativo
     )
     if household is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Usuário sem household ativo.",
-        )
+        raise NoActiveHouseholdError("Usuário sem household ativo.")
     return household
 
 

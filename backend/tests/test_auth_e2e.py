@@ -5,10 +5,26 @@ Exercita register → login → refresh → /me contra Postgres/Redis reais, e o
 invariante central: cada usuário só enxerga o próprio household.
 """
 
+from datetime import UTC, datetime, timedelta
+
+import jwt
 from httpx import AsyncClient
+
+from app.core.config import settings
 
 PREFIX = "/api/v1"
 PASSWORD = "Senha@1234"
+
+
+def _forge_access_token(user_id: str, *, expired: bool = False) -> str:
+    """Forja um access token assinado com a SECRET_KEY de teste (para casos de borda)."""
+    now = datetime.now(UTC)
+    exp = now - timedelta(minutes=1) if expired else now + timedelta(minutes=5)
+    return jwt.encode(
+        {"sub": user_id, "type": "access", "jti": "test", "iat": now - timedelta(minutes=2), "exp": exp},
+        settings.SECRET_KEY,
+        algorithm=settings.JWT_ALGORITHM,
+    )
 
 
 async def _register(client: AsyncClient, name: str, email: str):
@@ -85,4 +101,42 @@ async def test_me_requires_authentication(client: AsyncClient) -> None:
 
 async def test_invalid_token_is_rejected(client: AsyncClient) -> None:
     resp = await client.get(f"{PREFIX}/auth/me", headers=_auth("not.a.valid.jwt"))
+    assert resp.status_code == 401
+
+
+async def test_logout_revokes_refresh_token(client: AsyncClient) -> None:
+    reg = await _register(client, "Ana", "logout@example.com")
+    refresh = reg.json()["tokens"]["refresh_token"]
+
+    logout = await client.post(f"{PREFIX}/auth/logout", json={"refresh_token": refresh})
+    assert logout.status_code == 204
+
+    # após o logout, o refresh não vale mais
+    after = await client.post(f"{PREFIX}/auth/refresh", json={"refresh_token": refresh})
+    assert after.status_code == 401
+
+
+async def test_logout_with_garbage_token_is_noop(client: AsyncClient) -> None:
+    resp = await client.post(f"{PREFIX}/auth/logout", json={"refresh_token": "garbage"})
+    assert resp.status_code == 204
+
+
+async def test_expired_access_token_is_rejected(client: AsyncClient) -> None:
+    reg = await _register(client, "Ana", "expired@example.com")
+    token = _forge_access_token(reg.json()["user"]["id"], expired=True)
+    resp = await client.get(f"{PREFIX}/auth/me", headers=_auth(token))
+    assert resp.status_code == 401
+
+
+async def test_refresh_token_is_rejected_on_me(client: AsyncClient) -> None:
+    reg = await _register(client, "Ana", "type-a@example.com")
+    refresh = reg.json()["tokens"]["refresh_token"]
+    resp = await client.get(f"{PREFIX}/auth/me", headers=_auth(refresh))
+    assert resp.status_code == 401
+
+
+async def test_access_token_is_rejected_on_refresh(client: AsyncClient) -> None:
+    reg = await _register(client, "Ana", "type-b@example.com")
+    access = reg.json()["tokens"]["access_token"]
+    resp = await client.post(f"{PREFIX}/auth/refresh", json={"refresh_token": access})
     assert resp.status_code == 401

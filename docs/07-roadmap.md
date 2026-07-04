@@ -125,6 +125,7 @@ Convites (2b) — **pendente**:
 - [ ] Banco gerenciado (Railway/Supabase), domínio + SSL
 - [ ] CI/CD (GitHub Actions: lint + testes no PR; build/deploy)
 - [ ] Observabilidade: logging estruturado, Sentry, health checks
+- [ ] **Rate limiting** em `/auth/login|refresh|register` (slowapi/limits com backend Redis) — configs já existem em `config.py`, falta ligar. Hardening pré-produção.
 
 ---
 
